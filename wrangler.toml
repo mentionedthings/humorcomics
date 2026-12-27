@@ -15,5 +15,5 @@ enabled = true
 [[d1_databases]]
 binding = "DB"
 database_name = "humsurf-db"
-database_id = "00000000-0000-0000-0000-000000000001"
+database_id = "62d2e081-b70e-42f1-885f-0adffe1d6f06"
 
