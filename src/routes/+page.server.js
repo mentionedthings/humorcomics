@@ -92,15 +92,24 @@ export const actions = {
     const targetUrl = String(form.get('target_url') || '').trim();
     if (!validHttpUrl(targetUrl)) return fail(400, { error: 'Enter a valid public HTTP or HTTPS destination URL.' });
 
-    const fbTitle = String(form.get('facebook_title') || '').trim().slice(0, 180);
-    const fbDescription = String(form.get('facebook_description') || '').trim().slice(0, 300);
-    const pinTitle = String(form.get('pinterest_title') || fbTitle).trim().slice(0, 180);
-    const pinDescription = String(form.get('pinterest_description') || fbDescription).trim().slice(0, 500);
-    const fbImage = safeImageUrl(form.get('facebook_image_key'));
-    const pinImage = safeImageUrl(form.get('pinterest_image_key') || fbImage);
+    const selectedPlatforms = [...new Set(form.getAll('platforms').map((value) => String(value)))].filter((value) => value === 'facebook' || value === 'pinterest');
+    if (selectedPlatforms.length === 0) return fail(400, { error: 'Select Facebook, Pinterest, or both before creating the sharing link.' });
+    const useFacebook = selectedPlatforms.includes('facebook');
+    const usePinterest = selectedPlatforms.includes('pinterest');
+    const enteredFbTitle = String(form.get('facebook_title') || '').trim().slice(0, 180);
+    const enteredPinTitle = String(form.get('pinterest_title') || '').trim().slice(0, 180);
+    if (useFacebook && !enteredFbTitle) return fail(400, { error: 'Enter a Facebook title or deselect Facebook.' });
+    if (usePinterest && !useFacebook && !enteredPinTitle) return fail(400, { error: 'Enter a Pinterest title or select Facebook to reuse its title.' });
+    const fbTitle = useFacebook ? enteredFbTitle : '';
+    const fbDescription = useFacebook ? String(form.get('facebook_description') || '').trim().slice(0, 300) : '';
+    const pinTitle = usePinterest ? (enteredPinTitle || enteredFbTitle || 'Read the story') : '';
+    const pinDescription = usePinterest ? String(form.get('pinterest_description') || (useFacebook ? form.get('facebook_description') : '') || '').trim().slice(0, 500) : '';
+    const fbImage = useFacebook ? safeImageUrl(form.get('facebook_image_key')) : '';
+    const pinImage = usePinterest ? safeImageUrl(form.get('pinterest_image_key') || (useFacebook ? form.get('facebook_image_key') : '')) : '';
     if (fbImage === null || pinImage === null) return fail(400, { error: 'Images must use a valid public HTTPS image URL. Upload images to your WordPress Media Library and paste the direct image URL.' });
     const imageAlt = String(form.get('image_alt') || '').trim().slice(0, 250);
     const campaign = String(form.get('campaign') || '').trim().slice(0, 100);
+    const platformsValue = selectedPlatforms.join(',');
     const baseSlug = makeSlug(String(form.get('slug') || fbTitle));
     let slug = baseSlug;
     for (let attempt = 0; attempt < 5; attempt++) {
@@ -110,10 +119,12 @@ export const actions = {
     }
     const id = crypto.randomUUID();
     await db.prepare(`INSERT INTO links
-      (id,slug,target_url,facebook_title,facebook_description,facebook_image_key,pinterest_title,pinterest_description,pinterest_image_key,image_alt,campaign)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
-      .bind(id, slug, targetUrl, fbTitle || 'Read the story', fbDescription, fbImage, pinTitle || fbTitle || 'Read the story', pinDescription, pinImage, imageAlt, campaign).run();
-    return { created: true, facebookUrl: `${url.origin}/share/facebook/${slug}`, pinterestUrl: `${url.origin}/share/pinterest/${slug}`, generatedUrl: `${url.origin}/share/facebook/${slug}` };
+      (id,slug,target_url,facebook_title,facebook_description,facebook_image_key,pinterest_title,pinterest_description,pinterest_image_key,image_alt,campaign,platforms)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .bind(id, slug, targetUrl, fbTitle || 'Read the story', fbDescription, fbImage, pinTitle || 'Read the story', pinDescription, pinImage, imageAlt, campaign, platformsValue).run();
+    const facebookUrl = useFacebook ? `${url.origin}/share/facebook/${slug}` : '';
+    const pinterestUrl = usePinterest ? `${url.origin}/share/pinterest/${slug}` : '';
+    return { created: true, platforms: selectedPlatforms, facebookUrl, pinterestUrl, generatedUrl: facebookUrl || pinterestUrl };
   },
   toggle: async ({ request, cookies, platform }) => {
     const runtime = bindings(platform);
