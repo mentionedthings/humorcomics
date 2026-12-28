@@ -45,3 +45,15 @@ Clicks are recorded only when a visitor follows the explicit Continue button. Re
 ## Deployment warning
 
 Do not use Cloudflare Dashboard's **Upload and deploy / Upload your static files** flow. This is a SvelteKit Worker and needs a build. Deploy with Wrangler or connect the Git repository to Workers Builds.
+
+## Platform-specific link creation
+
+The admin form supports Facebook-only, Pinterest-only, or both-platform links. Only selected platform fields are enabled and validated. The server stores the selected channels and returns only the corresponding share URL; unselected share endpoints return 404. Existing links remain enabled on both platforms by default.
+
+After updating the application, apply the additive migration to the same D1 database bound as `DB`:
+
+```bash
+npx wrangler d1 migrations apply humsurf-db --remote
+```
+
+Use the database name configured in `wrangler.toml` if it differs. See [PLATFORM-SELECTION-UPDATE.md](./PLATFORM-SELECTION-UPDATE.md) for details.
