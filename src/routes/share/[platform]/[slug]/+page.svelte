@@ -3,7 +3,7 @@
   export let data;
 
   const continueUrl = `/go/${data.slug}?channel=${data.channel}`;
-  let secondsLeft = 5;
+  let secondsLeft = 3;
 
   onMount(() => {
     // Social preview crawlers read the server-rendered Open Graph tags and do not run this timer.
@@ -12,7 +12,7 @@
     }, 1000);
     const redirectTimer = setTimeout(() => {
       window.location.assign(continueUrl);
-    }, 5000);
+    }, 3000);
 
     return () => {
       clearInterval(countdown);
